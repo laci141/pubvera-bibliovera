@@ -11,7 +11,8 @@
 //       a fix;
 //   (b) image-scan.yml scans the live :latest image on a schedule and on
 //       workflow_dispatch only, with every action pinned to a 40-hex SHA and
-//       the same scan-action SHA as deploy.yml.
+//       the same scan-action line as deploy.yml; the pin is checked by rule
+//       (40-hex SHA + "# vX.Y.Z"), not a fixed SHA.
 // The source avoids backslashes: CR and LF come from String.fromCharCode.
 "use strict";
 const fs = require("fs");
@@ -23,8 +24,11 @@ const root = path.join(__dirname, "..");
 const deployPath = process.argv[2] || path.join(root, ".github", "workflows", "deploy.yml");
 const scanPath = process.argv[3] || path.join(root, ".github", "workflows", "image-scan.yml");
 
-const SCAN_SHA = "27805bf3b4e84b4a5c980df22ed233c00390a439";
-const SCAN_USES = "uses: anchore/scan-action@" + SCAN_SHA + " # v7.4.2";
+// The scan-action pin is checked by rule, not by a fixed SHA. Dependabot bumps
+// the SHA and its "# vX.Y.Z" comment in both workflows in one PR, so a fixed
+// value here failed every bump (PR #92). The rule: deploy.yml pins a 40-hex
+// SHA with a version comment, and image-scan.yml carries the identical line.
+const SCAN_PREFIX = "uses: anchore/scan-action@";
 const LABEL_IMAGE = "bibliovera-label-check:ci";
 const LIVE_IMAGE = "ghcr.io/laci141/pubvera-bibliovera:latest";
 
@@ -47,6 +51,22 @@ function isHex40(s) {
   }
   return true;
 }
+
+function isVersionComment(s) {
+  if (!s.startsWith(" # v")) return false;
+  const parts = s.slice(4).split(".");
+  return parts.length === 3 && parts.every((p) => p.length > 0 && [...p].every((c) => "0123456789".includes(c)));
+}
+
+function isPinnedScanLine(t) {
+  if (!t.startsWith(SCAN_PREFIX)) return false;
+  const rest = t.slice(SCAN_PREFIX.length);
+  const sp = rest.indexOf(" ");
+  if (sp < 0) return false;
+  return isHex40(rest.slice(0, sp)) && isVersionComment(rest.slice(sp));
+}
+
+let deployScanLine = null;
 
 function indexOfTrim(lines, text) {
   for (let i = 0; i < lines.length; i++) {
@@ -88,7 +108,8 @@ if (deploy) {
   check("deploy.yml has exactly one anchore/scan-action line (found " + scanLines.length + ")", scanLines.length === 1);
   if (scanLines.length === 1) {
     const at = scanLines[0];
-    check("deploy.yml scan-action pinned to " + SCAN_SHA, deploy[at].trim() === SCAN_USES);
+    deployScanLine = deploy[at].trim();
+    check("deploy.yml scan-action pinned to a 40-hex SHA with a version comment", isPinnedScanLine(deployScanLine));
     const exp = indexOfTrim(deploy, "- name: Build and export");
     check("deploy.yml scan step before Build and export", exp >= 0 && at < exp);
     const nameAt = at - 1;
@@ -118,7 +139,7 @@ if (scan) {
   const scanAt = scan.findIndex((l) => l.includes("anchore/scan-action"));
   check("image-scan.yml uses anchore/scan-action", scanAt >= 0);
   if (scanAt >= 0) {
-    check("image-scan.yml scan-action SHA equals deploy.yml's", scan[scanAt].trim() === SCAN_USES);
+    check("image-scan.yml scan-action line equals deploy.yml's", deployScanLine !== null && scan[scanAt].trim() === deployScanLine);
     let start = scanAt;
     if (!scan[scanAt].trim().startsWith("- ") && scanAt > 0) start = scanAt - 1;
     checkScanSettings("image-scan.yml", stepBody(scan, start), LIVE_IMAGE);
