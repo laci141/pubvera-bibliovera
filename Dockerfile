@@ -53,8 +53,13 @@ RUN CGO_ENABLED=0 go install -trimpath \
 FROM golang:1.26-alpine AS web-builder
 ARG APP_VERSION=dev
 WORKDIR /build
-COPY go.mod ./
-COPY main.go semaphore.go version.go csp.go ./
+# go.mod and go.sum first, then go mod download (the MCP go-sdk and its
+# dependencies), so that layer is cached until the dependencies change.
+# The Go files are copied by name: a new root .go file missing from this line
+# breaks the build (csp_test.go and tools/dockerfile_mcp_test.js check it).
+COPY go.mod go.sum ./
+RUN go mod download
+COPY main.go semaphore.go version.go csp.go mcp.go ./
 # APP_VERSION is the CalVer version from the release workflow, "dev" for any
 # other build. -X names the variable main.appVersion: for package main the
 # linker uses "main", not the module path.
