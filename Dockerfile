@@ -71,8 +71,11 @@ FROM alpine:3.24
 # CVE-2026-4738: the base layer ships zlib 1.3.2-r1; upgrade only zlib to the
 # fixed 1.4-r0 (same fix as recallis and corpova), never a bare apk upgrade.
 # OpenSSL: libcrypto3 and libssl3 3.5.9-r0 have CVEs fixed in 3.5.9-r1; they are
-# upgraded by name like zlib, never a bare apk upgrade.
-RUN apk add --no-cache ca-certificates wget && apk upgrade --no-cache zlib libcrypto3 libssl3 && adduser -D -u 10001 app
+# upgraded by name like zlib, never a bare apk upgrade. Measured with grype
+# 0.122.1 on 2026-12-02: libcrypto3/libssl3 also need 3.5.10-r0, and busybox,
+# busybox-binsh and ssl_client need 1.37.0-r32 (CVE-2026-140044). All are
+# upgraded by name for the same reason.
+RUN apk add --no-cache ca-certificates wget && apk upgrade --no-cache zlib libcrypto3 libssl3 busybox busybox-binsh ssl_client && adduser -D -u 10001 app
 WORKDIR /app
 COPY --from=web-builder /out/server ./server
 COPY --from=cli-builder /go/bin/thelancet-pp-cli ./thelancet

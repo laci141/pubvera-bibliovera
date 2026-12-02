@@ -1,10 +1,13 @@
-// Dockerfile apk upgrade test (OpenSSL CVEs fixed in 3.5.9-r1, zlib CVE-2026-4738).
+// Dockerfile apk upgrade test (zlib CVE-2026-4738; OpenSSL CVEs fixed in
+// 3.5.9-r1, 3.5.9-r2 and 3.5.10-r0; busybox CVE-2026-140044 fixed in
+// 1.37.0-r32, measured with grype 0.122.1 on the live image 2026-12-02).
 //
 // Run: node tools/dockerfile_apk_upgrade_test.js [path/to/Dockerfile]
 //
 // The final stage (everything after the last FROM) must upgrade zlib,
-// libcrypto3 and libssl3 by name in exactly one `apk upgrade --no-cache` line,
-// before the USER line, and never run a bare `apk upgrade`.
+// libcrypto3, libssl3, busybox, busybox-binsh and ssl_client by name in
+// exactly one `apk upgrade --no-cache` line, before the USER line, and never
+// run a bare `apk upgrade`.
 // No RegExp and no backslashes: CR and LF are built with String.fromCharCode.
 "use strict";
 const fs = require("fs");
@@ -41,7 +44,7 @@ check("exactly one line containing `apk upgrade` in the final stage (found " + u
 
 const up = upIdx.length ? final[upIdx[0]] : "";
 const words = up.split(" ");
-for (const tok of ["--no-cache", "zlib", "libcrypto3", "libssl3"]) {
+for (const tok of ["--no-cache", "zlib", "libcrypto3", "libssl3", "busybox", "busybox-binsh", "ssl_client"]) {
   check("upgrade line contains " + tok, words.includes(tok));
 }
 
