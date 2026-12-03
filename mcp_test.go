@@ -385,9 +385,9 @@ const (
 	wantNoticeMirror = "ℹ️ LOCAL MIRROR — rows come from a local OpenAlex mirror of Lancet journals that is refreshed periodically, not live data; counts are as of the last refresh. Tell the user."
 	wantNoticeNone   = "ℹ️ NO RECORDS — nothing in the local mirror matched. This is not evidence that no such work exists."
 	wantTailAuthors  = "Authors with fewer than min_works works in the mirror are left out."
-	wantTailGrowth   = "Ranked by growth (recent_count minus prior_count), NOT by total output. Rows with low_base true have a small prior_count (below min_prior), so their growth is unreliable; they are listed last."
+	wantTailGrowth   = "Ranked by growth (recent_count minus prior_count), NOT by total output. Rows with low_base true have a small prior_count (below min_prior), so their growth is unreliable; they are listed last. recent_count counts works in the newest 5 publication years of the mirror and prior_count the 5 years before; the years themselves are not returned, and the newest year can be partial."
 	wantTailDrift    = `Shares are fractions of the works in each window; delta_share = window2_share minus window1_share. A row with topic "" means works without a topic.`
-	wantTailPairs    = "Pairs are author display names, not IDs; shared_works counts works in this mirror only."
+	wantTailPairs    = "Pairs are author display names, not IDs. Both authors have at least one affiliation record in this mirror matching org; shared_works counts all works they share in this mirror, including works where neither lists that institution."
 	wantFallback     = "Citation velocity is not available yet (yearly citation counts have not been loaded). Showing papers ranked by citations per year instead."
 	wantUnsynced     = "4683 of 7997 matched works have no current yearly citation counts; they are listed last."
 )
@@ -528,10 +528,10 @@ func TestMCPInstructionsAndDescriptions(t *testing.T) {
 	}
 	want := map[string][]string{
 		"search_papers":       {"local mirror", "authors", "author_count", "velocity", "per-year", "up to 100"},
-		"rank_authors":        {"min_works", "up to 100"},
-		"institution_growth":  {"recent_count minus prior_count", "NOT by total output", "low_base", "up to 200"},
+		"rank_authors":        {"min_works", "up to 100", "cannot filter by topic"},
+		"institution_growth":  {"recent_count minus prior_count", "NOT by total output", "low_base", "up to 200", "newest 5 publication years"},
 		"topic_drift":         {"YYYY:YYYY", "delta_share", "window2_share minus window1_share", "up to 40"},
-		"collaboration_pairs": {"display names", "shared_works", "up to 100"},
+		"collaboration_pairs": {"display names", "shared_works", "up to 100", "at least one affiliation"},
 	}
 	for _, tool := range res.Tools {
 		for _, w := range append(want[tool.Name], `"notice"`, "server busy, retry shortly") {

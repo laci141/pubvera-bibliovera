@@ -119,9 +119,9 @@ const (
 	mcpNoticeNone   = "ℹ️ NO RECORDS — nothing in the local mirror matched. This is not evidence that no such work exists."
 
 	mcpTailAuthors = "Authors with fewer than min_works works in the mirror are left out."
-	mcpTailGrowth  = "Ranked by growth (recent_count minus prior_count), NOT by total output. Rows with low_base true have a small prior_count (below min_prior), so their growth is unreliable; they are listed last."
+	mcpTailGrowth  = "Ranked by growth (recent_count minus prior_count), NOT by total output. Rows with low_base true have a small prior_count (below min_prior), so their growth is unreliable; they are listed last. recent_count counts works in the newest 5 publication years of the mirror and prior_count the 5 years before; the years themselves are not returned, and the newest year can be partial."
 	mcpTailDrift   = `Shares are fractions of the works in each window; delta_share = window2_share minus window1_share. A row with topic "" means works without a topic.`
-	mcpTailPairs   = "Pairs are author display names, not IDs; shared_works counts works in this mirror only."
+	mcpTailPairs   = "Pairs are author display names, not IDs. Both authors have at least one affiliation record in this mirror matching org; shared_works counts all works they share in this mirror, including works where neither lists that institution."
 )
 
 // mcpNoticeCut is the notice of a result cut to the byte budget.
@@ -147,16 +147,19 @@ const (
 		"authors (the first 3 names) and author_count (how many authors the mirror lists for the work). " + mcpBusyRule
 	mcpAuthorsDescription = "Rank authors in the local mirror of Lancet journals by citations, optionally within one institution (a name match) and one journal. " +
 		"Authors with fewer than min_works works (default 2, 1 to 10) are left out, which drops one-off consortium names. " +
-		"Returns up to 100 rows (limit, default 25): author_id, author_name, works, total_citations, avg_citations. " + mcpBusyRule
+		"Returns up to 100 rows (limit, default 25): author_id, author_name, works, total_citations, avg_citations. " +
+		"It cannot filter by topic; do not build a topic ranking by hand from paper lists. " + mcpBusyRule
 	mcpGrowthDescription = "List institutions in the local mirror of Lancet journals ranked by growth, which is recent_count minus prior_count, NOT by total output. " +
 		"Every row has low_base: true when prior_count is below min_prior (default 5, 0 to 20), so its growth rests on a small base and is unreliable; those rows are listed last. " +
-		"Returns up to 200 rows (limit, default 25): institution, recent_count, prior_count, growth, low_base. Optionally in one journal. " + mcpBusyRule
+		"Returns up to 200 rows (limit, default 25): institution, recent_count, prior_count, growth, low_base. Optionally in one journal. " +
+		"recent_count counts works in the newest 5 publication years of the mirror (per journal when one is given) and prior_count the 5 years before; the years are not returned. " + mcpBusyRule
 	mcpDriftDescription = "Compare topic shares in the local mirror of Lancet journals between two year windows, each YYYY:YYYY (for example window1 2015:2019 and window2 2020:2024), optionally in one journal. " +
 		"Returns up to 40 topics (top_n, default 15): topic, window1_count, window2_count, window1_share, window2_share, delta_share. " +
 		"Shares are fractions of the works in each window; delta_share = window2_share minus window1_share. A topic \"\" means works without a topic. " + mcpBusyRule
 	mcpPairsDescription = "List co-author pairs within one institution (org, a name match) in the local mirror of Lancet journals, most shared works first. " +
 		"Returns up to 100 pairs (limit, default 25): author_a, author_b, shared_works. " +
-		"Authors are display names, not IDs; shared_works counts works in this mirror only. " + mcpBusyRule
+		"Authors are display names, not IDs; shared_works counts works in this mirror only. " +
+		"Both authors have at least one affiliation record matching org, and shared_works counts all works they share, including works where neither lists that institution. " + mcpBusyRule
 )
 
 // Tool inputs. The jsonschema tags become the field descriptions Claude
