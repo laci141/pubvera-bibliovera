@@ -259,6 +259,8 @@ func newMux() *http.ServeMux {
 	// The collector for Content-Security-Policy violations (csp.go). Outside
 	// the data endpoints, like /version.
 	mux.HandleFunc("/csp-report", handleCSPReport)
+	// The read-only MCP endpoint (mcp.go).
+	mux.Handle("/mcp", newMCPHandler())
 	return mux
 }
 
@@ -604,29 +606,58 @@ var velocityUnsynced = regexp.MustCompile(`(\d+) of (\d+) matched works have no 
 // one failure, and no other, is answered with the per-year ranking of the same
 // request plus a notice. Anything else is still an upstream error.
 func serveCurateVelocity(ctx context.Context, w http.ResponseWriter, base []string) {
+	res, err := runCurateVelocity(ctx, base)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	env := map[string]any{"sort": res.sort}
+	if res.fallback != "" {
+		env["sort_fallback"] = res.fallback
+	}
+	if res.notice != "" {
+		env["notice"] = res.notice
+	}
+	env["rows"] = json.RawMessage(res.raw)
+	writeJSONValue(w, env)
+}
+
+// curateVelocityResult is what one sort=velocity request produced: the rows
+// as runCLI returned them, the sort that actually ranked them (velocity, or
+// per-year after the fallback), the fallback ("" when there was none) and the
+// notice ("" when there is nothing to say).
+type curateVelocityResult struct {
+	raw      []byte
+	sort     string
+	fallback string
+	notice   string
+}
+
+// runCurateVelocity runs `curate ... --sort velocity` for base, with the one
+// fallback serveCurateVelocity describes. Shared by /curate and the MCP
+// search_papers tool (mcp.go), so both answer the same way.
+func runCurateVelocity(ctx context.Context, base []string) (curateVelocityResult, error) {
 	raw, stderr, err := runCLI(ctx, append(slices.Clone(base), "--sort", "velocity"))
-	env := map[string]any{"sort": "velocity"}
+	res := curateVelocityResult{sort: "velocity"}
 	var fail cliFailure
 	switch {
 	case errors.As(err, &fail) && strings.Contains(fail.stderr, velocityNeedsRefresh):
 		raw, _, err = runCLI(ctx, append(slices.Clone(base), "--sort", "per-year"))
 		if err != nil {
-			writeErr(w, err)
-			return
+			return curateVelocityResult{}, err
 		}
-		env["sort"] = "per-year"
-		env["sort_fallback"] = "per-year"
-		env["notice"] = "Citation velocity is not available yet (yearly citation counts have not been loaded). Showing papers ranked by citations per year instead."
+		res.sort = "per-year"
+		res.fallback = "per-year"
+		res.notice = "Citation velocity is not available yet (yearly citation counts have not been loaded). Showing papers ranked by citations per year instead."
 	case err != nil:
-		writeErr(w, err)
-		return
+		return curateVelocityResult{}, err
 	default:
 		if m := velocityUnsynced.FindStringSubmatch(stderr); m != nil {
-			env["notice"] = m[1] + " of " + m[2] + " matched works have no current yearly citation counts; they are listed last."
+			res.notice = m[1] + " of " + m[2] + " matched works have no current yearly citation counts; they are listed last."
 		}
 	}
-	env["rows"] = json.RawMessage(raw)
-	writeJSONValue(w, env)
+	res.raw = raw
+	return res, nil
 }
 
 // maxMeshPairs is the ceiling /mesh offers for limit. Measured against

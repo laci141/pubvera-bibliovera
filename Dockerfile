@@ -53,8 +53,13 @@ RUN CGO_ENABLED=0 go install -trimpath \
 FROM golang:1.26-alpine AS web-builder
 ARG APP_VERSION=dev
 WORKDIR /build
-COPY go.mod ./
-COPY main.go semaphore.go version.go csp.go ./
+# go.mod and go.sum first, then go mod download (the MCP go-sdk and its
+# dependencies), so that layer is cached until the dependencies change.
+# The Go files are copied by name: a new root .go file missing from this line
+# breaks the build (csp_test.go and tools/dockerfile_mcp_test.js check it).
+COPY go.mod go.sum ./
+RUN go mod download
+COPY main.go semaphore.go version.go csp.go mcp.go ./
 # APP_VERSION is the CalVer version from the release workflow, "dev" for any
 # other build. -X names the variable main.appVersion: for package main the
 # linker uses "main", not the module path.
@@ -70,7 +75,12 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.a
 FROM alpine:3.24
 # CVE-2026-4738: the base layer ships zlib 1.3.2-r1; upgrade only zlib to the
 # fixed 1.4-r0 (same fix as recallis and corpova), never a bare apk upgrade.
-RUN apk add --no-cache ca-certificates wget && apk upgrade --no-cache zlib && adduser -D -u 10001 app
+# OpenSSL: libcrypto3 and libssl3 3.5.9-r0 have CVEs fixed in 3.5.9-r1; they are
+# upgraded by name like zlib, never a bare apk upgrade. Measured with grype
+# 0.122.1 on 2026-12-02: libcrypto3/libssl3 also need 3.5.10-r0, and busybox,
+# busybox-binsh and ssl_client need 1.37.0-r32 (CVE-2026-140044). All are
+# upgraded by name for the same reason.
+RUN apk add --no-cache ca-certificates wget && apk upgrade --no-cache zlib libcrypto3 libssl3 busybox busybox-binsh ssl_client && adduser -D -u 10001 app
 WORKDIR /app
 COPY --from=web-builder /out/server ./server
 COPY --from=cli-builder /go/bin/thelancet-pp-cli ./thelancet
