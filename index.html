@@ -251,6 +251,11 @@
   .err{color:#ffb3b3}
   .lenmsg{min-height:0;font-size:.8em;margin:.2rem 0 0}
   .lenmsg:empty{display:none}
+  /* Live "N / 200" counter under each text box: grey below 180, amber from 180, red above 200. */
+  .text-counter.text-counter{font-size:.78rem;color:#a0a0a0;text-align:right;margin-top:.2rem}
+  .text-counter.is-warn{color:#fbbf24}
+  .text-counter.is-over{color:#ff8080}
+  .text-counter:empty{display:none}
   input[aria-invalid="true"]{border-color:#ffb3b3}
   /* Auth and quota rejections get a card instead of the one-line .err
      paragraph: they carry a heading, an explanation and — for a signed-out
@@ -649,7 +654,8 @@
   <div class="fgrid">
     <div>
       <label for="auth_inst">Institution (substring, optional)</label>
-      <input aria-describedby="auth_inst_msg" type="text" id="auth_inst" placeholder="Oxford, Harvard, Inserm…">
+      <input aria-describedby="auth_inst_msg" type="text" id="auth_inst" maxlength="200" placeholder="Oxford, Harvard, Inserm…">
+      <div class="text-counter" id="auth_inst_cnt" aria-live="polite"></div>
       <div class="lenmsg err" id="auth_inst_msg" aria-live="polite"></div>
     </div>
     <div>
@@ -725,7 +731,8 @@
   <div class="fgrid">
     <div class="wide">
       <label for="read_topic">Topic / keyword</label>
-      <input aria-describedby="read_topic_msg" type="text" id="read_topic" placeholder="e.g. immunotherapy, gene therapy, COVID-19…">
+      <input aria-describedby="read_topic_msg" type="text" id="read_topic" maxlength="200" placeholder="e.g. immunotherapy, gene therapy, COVID-19…">
+      <div class="text-counter" id="read_topic_cnt" aria-live="polite"></div>
       <div class="lenmsg err" id="read_topic_msg" aria-live="polite"></div>
     </div>
     <div>
@@ -771,7 +778,8 @@
   <div class="fgrid">
     <div class="wide">
       <label for="rise_topic">Topic / keyword</label>
-      <input aria-describedby="rise_topic_msg" type="text" id="rise_topic" placeholder="e.g. immunotherapy, mRNA, AI diagnosis…">
+      <input aria-describedby="rise_topic_msg" type="text" id="rise_topic" maxlength="200" placeholder="e.g. immunotherapy, mRNA, AI diagnosis…">
+      <div class="text-counter" id="rise_topic_cnt" aria-live="polite"></div>
       <div class="lenmsg err" id="rise_topic_msg" aria-live="polite"></div>
     </div>
     <div>
@@ -822,7 +830,8 @@
   <div class="fgrid">
     <div>
       <label for="mesh_org">Institution</label>
-      <input aria-describedby="mesh_org_msg" type="text" id="mesh_org" placeholder="e.g. Oxford, Stanford, Harvard, Inserm…">
+      <input aria-describedby="mesh_org_msg" type="text" id="mesh_org" maxlength="200" placeholder="e.g. Oxford, Stanford, Harvard, Inserm…">
+      <div class="text-counter" id="mesh_org_cnt" aria-live="polite"></div>
       <div class="lenmsg err" id="mesh_org_msg" aria-live="polite"></div>
     </div>
     <div>
@@ -915,6 +924,26 @@ Object.keys(LENGTH_FIELDS).forEach(id=>{
   });
   input.addEventListener("blur",()=>{clearTimeout(timer);showLength(id);});
 });
+
+// Live "N / limit" counter under each length-limited text box. The limit is the
+// server's (FIELD_LIMITS, 200 here); amber from 90% of it, red above it.
+// [...v] counts characters like the server does. A value set from code (restore
+// of the saved form) fires no input event, so that path calls updateTextCounters().
+function updateTextCounters(){
+  Object.keys(LENGTH_FIELDS).forEach(id=>{
+    const input=$("#"+id), c=$("#"+id+"_cnt");
+    if(!input||!c)return;
+    const max=FIELD_LIMITS[LENGTH_FIELDS[id]], n=[...String(input.value==null?"":input.value)].length;
+    c.textContent=n+" / "+max;
+    c.classList[n>=Math.ceil(max*0.9)?"add":"remove"]("is-warn");
+    c.classList[n>max?"add":"remove"]("is-over");
+  });
+}
+Object.keys(LENGTH_FIELDS).forEach(id=>{
+  const input=$("#"+id);
+  if(input&&typeof input.addEventListener==="function")input.addEventListener("input",updateTextCounters);
+});
+updateTextCounters();
 
 // ── Min year / Min citations: slider + numeric field ──
 // The FIELD is the source of truth for the filter: empty = no filter ("Any"). The
@@ -1416,6 +1445,7 @@ function setW2(y){y=Number(y);$("#drift_w2_v").textContent=y+"–"+(y+4);}
   if(s.rijournal)$("#rise_journal").value=s.rijournal;
   if(s.morg)$("#mesh_org").value=s.morg;
 }catch(e){}})();
+updateTextCounters();
 function save(){localStorage.setItem("bibliovera_form",JSON.stringify({
   journal:$("#aff_journal").value,years:$("#aff_years").value,thr:$("#aff_thr").value,
   minp:$("#aff_minp").value,inst:$("#auth_inst").value,minw:$("#auth_minw").value,alim:$("#auth_lim").value,
