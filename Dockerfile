@@ -72,7 +72,11 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.a
 # The server runs as an unprivileged user, UID 10001, the same UID corpova,
 # trialvera and auth use. On the host /opt/pubvera/bibliovera-data and
 # /opt/pubvera/openalex-config-bibliovera.toml are owned by 10001:10001.
-FROM alpine:3.24
+# The stage has a name because CI rebuilds it on every run (no-cache-filters:
+# runtime in .github/workflows/deploy.yml). A cached apk layer keeps the package
+# versions of the build that wrote the cache: on 2026-12-22 it still held
+# busybox 1.37.0-r32 while the fixes were in 1.37.0-r33 to r35.
+FROM alpine:3.24 AS runtime
 # CVE-2026-4738: the base layer ships zlib 1.3.2-r1; upgrade only zlib to the
 # fixed 1.4-r0 (same fix as recallis and corpova), never a bare apk upgrade.
 # OpenSSL: libcrypto3 and libssl3 3.5.9-r0 have CVEs fixed in 3.5.9-r1; they are
