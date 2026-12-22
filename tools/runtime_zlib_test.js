@@ -44,7 +44,7 @@ const lastFrom = fromIdx[fromIdx.length - 1];
 const final = lines.slice(lastFrom);
 
 check("(a) last FROM is alpine:3.24 (optional @sha256 digest): \"" + lines[lastFrom].trim() + "\"",
-  /^\s*FROM\s+alpine:3\.24(@sha256:[0-9a-f]{64})?\s*$/i.test(lines[lastFrom]));
+  /^\s*FROM\s+alpine:3\.24(@sha256:[0-9a-f]{64})?( AS runtime)?\s*$/i.test(lines[lastFrom]));
 
 const runIdx = final.findIndex((l) => /^\s*RUN\s/i.test(l) && /apk\s+upgrade\s+--no-cache\s+zlib\b/.test(l));
 check("(b) final stage has a RUN with `apk upgrade --no-cache zlib`", runIdx >= 0);
